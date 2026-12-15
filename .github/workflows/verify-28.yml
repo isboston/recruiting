@@ -19,7 +19,7 @@ jobs:
       - name: Start temporary Nextcloud and install dependencies
         run: |
           docker run -d --name nc -p 127.0.0.1:8080:80 -e SQLITE_DATABASE=nextcloud -e NEXTCLOUD_ADMIN_USER=tester -e NEXTCLOUD_ADMIN_PASSWORD=fixtureonly -e NEXTCLOUD_TRUSTED_DOMAINS=127.0.0.1 nextcloud:35-apache
-          npm ci --no-audit --no-fund
+          npm ci --no-audit --no-fund --prefer-offline
           npm install --prefix /tmp/browser playwright
           /tmp/browser/node_modules/.bin/playwright install chromium
       - name: Lint
@@ -37,11 +37,19 @@ jobs:
           occ config:app:set recruiting hr_group --value=admin
           docker exec -i -u www-data nc php <<'PHP'
           <?php
-          $db=new PDO('sqlite:/var/www/html/data/owncloud.db');
+          require '/var/www/html/config/config.php';
+          $dir=$CONFIG['datadirectory'];
+          $prefix=$CONFIG['dbtableprefix'] ?? 'oc_';
+          foreach (glob("$dir/*.db") as $file) {
+            $db=new PDO('sqlite:'.$file);
+            if ($db->query("SELECT count(*) FROM sqlite_master WHERE name='".$prefix."recruiting_candidates'")->fetchColumn()) break;
+            unset($db);
+          }
+          if (!isset($db)) throw new Exception("Recruiting database not found: ".json_encode(glob("$dir/*.db")));
           $db->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
-          $query=$db->prepare("INSERT INTO oc_recruiting_candidates(display_name,email,created_at) VALUES(?,?,datetime('now'))");
+          $query=$db->prepare("INSERT INTO {$prefix}recruiting_candidates(display_name,email,created_at) VALUES(?,?,datetime('now'))");
           for($i=1;$i<=102;$i++) $query->execute(["Example $i","candidate$i@example.invalid"]);
-          echo "Rows: ".$db->query('SELECT count(*) FROM oc_recruiting_candidates')->fetchColumn().PHP_EOL;
+          echo "Rows: ".$db->query("SELECT count(*) FROM {$prefix}recruiting_candidates")->fetchColumn().PHP_EOL;
           PHP
           curl -fsSu tester:fixtureonly -H 'OCS-APIRequest: true' http://127.0.0.1:8080/index.php/apps/recruiting/api/triage -o /tmp/page.json
           node -e "const p=require('/tmp/page.json');console.log(p.cards.length,p.hasMore,p.cards[0].id); if (p.cards.length!==100||!p.hasMore) process.exit(1)"

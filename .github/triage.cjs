@@ -36,7 +36,7 @@ try{
  await cards.first().locator('.triage-view__actions button').first().click()
  await page.getByText('Delete (spam)',{exact:true}).last().click()
  await Promise.all([page.waitForResponse(r=>r.request().method()==='DELETE'&&r.url().endsWith('/api/candidates/102')&&r.ok()),page.getByRole('button',{name:'Delete permanently'}).click()])
- await page.locator('.candidate-card__name').getByText('Example 101',{exact:true}).first().waitFor().catch(()=>{})
+ await page.waitForLoadState('domcontentloaded')
  await page.waitForFunction(()=>document.querySelector('.candidate-card__name')?.textContent.trim()==='Example 101')
  assert(!requests.some(s=>s.includes('undefined')))
  console.log('102 unique cards, correctly opened ID 1 and deleted fixture ID 102')
