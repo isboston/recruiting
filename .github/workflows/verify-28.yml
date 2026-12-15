@@ -24,6 +24,7 @@ jobs:
           /tmp/browser/node_modules/.bin/playwright install chromium
       - name: Lint
         run: |
+          node --experimental-vm-modules .github/triage-unit.mjs 65894dc
           npx eslint src/api.js src/views/TriageView.vue
           npx stylelint src/views/TriageView.vue
       - name: Build and seed disposable recruiting app
@@ -58,6 +59,12 @@ jobs:
         run: |
           mkdir -p /tmp/results
           cp .github/triage.cjs /tmp/browser/
+          app=/var/www/html/custom_apps/recruiting
+          docker exec nc mv "$app/js" /tmp/fixed-js
+          git archive d2569f2 js | docker exec -i nc tar -C "$app" -xf -
+          BEFORE=1 node /tmp/browser/triage.cjs || echo "Check original screenshot"
+          docker exec nc mv "$app/js" /tmp/original-js
+          docker exec nc mv /tmp/fixed-js "$app/js"
           node /tmp/browser/triage.cjs
       - uses: actions/upload-artifact@v4
         if: always()

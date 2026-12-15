@@ -18,6 +18,12 @@ try{
  await open()
  const cards=page.locator('.triage-view .candidate-card')
  await cards.first().waitFor()
+ if(process.env.BEFORE){
+   assert.equal(await cards.count(),3)
+   await shot('before')
+   console.log('Original build rendered three placeholders')
+   return
+ }
  assert.equal(await cards.count(),100)
  assert.equal(await cards.first().locator('.candidate-card__name').innerText(),'Example 102')
  await shot('first-page')
@@ -30,14 +36,20 @@ try{
  await cards.last().scrollIntoViewIfNeeded()
  await shot('last-page')
  await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/candidates/1')&&r.ok()),cards.last().click()])
- await open()
  await page.reload()
  await cards.first().waitFor()
+ if(process.env.BEFORE){
+   assert.equal(await cards.count(),3)
+   await shot('before')
+   console.log('Original build rendered three placeholders')
+   return
+ }
  await cards.first().locator('.triage-view__actions button').first().click()
- await page.getByText('Delete (spam)',{exact:true}).last().click()
+ await page.getByText('Delete "Example 102" permanently?', {exact:true}).waitFor()
  await Promise.all([page.waitForResponse(r=>r.request().method()==='DELETE'&&r.url().endsWith('/api/candidates/102')&&r.ok()),page.getByRole('button',{name:'Delete permanently'}).click()])
  await page.waitForLoadState('domcontentloaded')
  await page.waitForFunction(()=>document.querySelector('.candidate-card__name')?.textContent.trim()==='Example 101')
+ await shot('after-delete')
  assert(!requests.some(s=>s.includes('undefined')))
  console.log('102 unique cards, correctly opened ID 1 and deleted fixture ID 102')
 } catch(e){console.log(page.url(),(await page.locator('body').innerText()).slice(0,440));await shot('failure');throw e}
